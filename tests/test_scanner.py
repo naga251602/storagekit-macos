@@ -84,6 +84,23 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(bypath[str(support)]["size_bytes"], len(b"data"))
         self.assertTrue(bypath[str(self.home / "Library/Preferences/com.example.app.plist")]["eligible"])
 
+    def test_jsonl_preserves_spaced_and_unicode_app_paths(self):
+        fixtures = {
+            "com.example.spaced": self.create_app("Example Photo Editor", "com.example.spaced"),
+            "com.example.unicode": self.create_app("星空 画板", "com.example.unicode"),
+        }
+        listed = {row["bundle_id"]: row for row in self.run_scanner("list")}
+        for bundle_id, app in fixtures.items():
+            with self.subTest(name=app.stem):
+                row = listed[bundle_id]
+                self.assertEqual(row["name"], app.stem)
+                self.assertEqual(row["path"], str(app))
+                self.assertEqual(row["id"], str(app))
+                scanned = self.run_scanner("scan", "--path", row["id"])
+                matches = [item for item in scanned if item["path"] == str(app)]
+                self.assertEqual(len(matches), 1)
+                self.assertEqual(matches[0]["name"], app.stem)
+
     def test_name_only_and_shared_never_auto_eligible(self):
         found = self.run_scanner("scan", "--path", str(self.foo), "--sizes")
         named = next(e for e in found if e["path"] == str(self.home / "Library/Application Support/Example"))
